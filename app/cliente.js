@@ -108,7 +108,10 @@ async function loadSlots(){
   if(!date)return;
 
   const day=new Date(date+"T12:00:00").getDay();
-  if([0,1].includes(day)){
+  // Exceção exclusiva do Cristiano em dezembro de 2026.
+  const decemberCristiano = cristiano?.name === "Cristiano" && date.startsWith("2026-12-");
+  const closedDecember = ["2026-12-07","2026-12-08","2026-12-14","2026-12-15"].includes(date);
+  if(decemberCristiano ? closedDecember : [0,1].includes(day)){
     slotGrid.innerHTML='<div class="empty" style="grid-column:1/-1">Studio fechado neste dia.</div>';
     return;
   }
