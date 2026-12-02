@@ -669,7 +669,11 @@ function renderSubscriptions62(){
 function renderTimeline62(box,key,appointments,blocks,query="",status=""){
   const q=normalize62(query),filtered=!!q||!!status;
   const weekday=new Date(`${key}T12:00:00-03:00`).getUTCDay();
-  const hours=businessHours62?.find(h=>h.weekday===weekday);
+  // A agenda deste painel é do Cristiano; a regra semanal volta em janeiro.
+  const decemberCristiano = adminCristiano?.name === "Cristiano" && key.startsWith("2026-12-");
+  const hours=decemberCristiano
+    ? {is_open:!["2026-12-07","2026-12-08","2026-12-14","2026-12-15"].includes(key),opens_at:"09:00",closes_at:"19:00"}
+    : businessHours62?.find(h=>h.weekday===weekday);
   const events=appointments.map(data=>({kind:"appointment",data}));
   // Keep every hour visible, including hours covered by a full-day block.
   for(const block of blocks){
