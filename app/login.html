@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar | Studio JM</title>
 <link rel="stylesheet" href="./app.css">
+<style>
+.login-password{display:grid;gap:6px;min-width:0}
+.password-field{position:relative}
+#password{padding-right:52px;min-height:46px;font-size:16px}
+#password::-ms-reveal{display:none}
+#togglePassword{
+  position:absolute;right:1px;top:50%;transform:translateY(-50%);
+  width:44px;height:44px;border:0;border-radius:8px;background:transparent;
+  color:#55462c;display:grid;place-items:center;padding:0;
+}
+#togglePassword:hover{background:#f8f3e9}
+#togglePassword:focus-visible{outline:2px solid #86631d;outline-offset:-4px}
+#password[type="password"] + button .eye-slash{display:none}
+</style>
 </head>
 <body>
 <div class="auth-page">
@@ -30,9 +44,19 @@
         <label>E-mail
           <input id="email" type="email" autocomplete="email" required>
         </label>
-        <label>Senha
-          <input id="password" type="password" autocomplete="current-password" minlength="6" required>
-        </label>
+        <div class="login-password">
+          <label for="password">Senha</label>
+          <div class="password-field">
+            <input id="password" type="password" autocomplete="current-password" minlength="6" required autocapitalize="none" spellcheck="false">
+            <button id="togglePassword" type="button" aria-controls="password" aria-label="Mostrar senha" title="Mostrar senha">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                <circle cx="12" cy="12" r="3"/>
+                <path class="eye-slash" d="M3 3l18 18"/>
+              </svg>
+            </button>
+          </div>
+        </div>
 
         <div class="forgot-password-link">
           <a href="./esqueci-senha.html">Esqueci minha senha</a>
@@ -55,6 +79,21 @@
 <script src="./common.js"></script>
 <script>
 
+const passwordField = document.getElementById("password");
+const togglePassword = document.getElementById("togglePassword");
+
+function setPasswordVisible(visible) {
+  passwordField.type = visible ? "text" : "password";
+  const label = visible ? "Ocultar senha" : "Mostrar senha";
+  togglePassword.setAttribute("aria-label", label);
+  togglePassword.title = label;
+}
+
+togglePassword.addEventListener("click", () => {
+  setPasswordVisible(passwordField.type === "password");
+});
+window.addEventListener("pagehide", () => setPasswordVisible(false));
+
 (async () => {
   if (!configured) return;
 
@@ -76,6 +115,7 @@
 
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  setPasswordVisible(false);
 
   const emailInput = document.getElementById("email");
   const passwordInput = document.getElementById("password");
