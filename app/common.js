@@ -10,7 +10,7 @@ const sb = configured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl: !location.pathname.endsWith("/redefinir-senha.html"),
         storageKey: "studiojm-auth"
       }
     })
@@ -124,10 +124,27 @@ function toggleMobileSidebar(){
   }
 }
 
+async function leaveStudio(){
+  const buttons = document.querySelectorAll("[data-logout]");
+  buttons.forEach(button => button.disabled = true);
+  try {
+    const {error} = await sb.auth.signOut({scope:"local"});
+    if(error) throw error;
+    location.replace("./login.html");
+  } catch {
+    buttons.forEach(button => button.disabled = false);
+    alert("Não foi possível sair. Confira a conexão e tente novamente.");
+  }
+}
+
+window.addEventListener("pageshow", event => {
+  if(event.persisted && document.querySelector("[data-logout]")) location.reload();
+});
+
 document.addEventListener("click",async e=>{
   if(e.target.closest("[data-logout]")){
-    await sb?.auth.signOut();
-    location.href="./login.html";
+    e.preventDefault();
+    await leaveStudio();
     return;
   }
 

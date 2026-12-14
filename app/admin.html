@@ -7,6 +7,15 @@
 <link rel="manifest" href="../manifest.json">
 <link rel="stylesheet" href="./app.css">
 <link rel="stylesheet" href="./admin-premium.css">
+<style>
+.quick-logout{display:none}
+@media(max-width:1180px){
+  .topbar .quick-logout{display:inline-flex;min-height:44px;align-items:center;margin:0 0 6px 4px;border:1px solid #d9d2c5}
+  .app-shell .sidebar{overflow-y:auto;height:100vh;height:100dvh}
+  .app-shell .sidebar .sidebar-footer{display:block;position:static;padding-bottom:env(safe-area-inset-bottom)}
+  .sidebar-footer [data-logout]{min-height:44px;width:100%;color:#fff}
+}
+</style>
 </head>
 <body class="admin-operacional">
 <div id="loading" class="loading"><div><div class="spinner"></div>Verificando permissões...</div></div>
@@ -37,6 +46,7 @@
   <div class="topbar">
     <div>
       <button class="btn btn-dark mobile-menu" aria-label="Abrir menu" aria-controls="adminSidebar" aria-expanded="false">☰</button>
+        <button type="button" class="btn btn-light quick-logout" data-logout>Sair</button>
       <span class="topbar-kicker">PAINEL OPERACIONAL</span>
       <h1 id="adminPageTitle">Hoje</h1>
       <p id="adminPageSubtitle">Tudo o que você precisa para conduzir o dia.</p>
@@ -152,7 +162,7 @@
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
-<script src="./common.js"></script>
+<script src="./common.js?v=20261214"></script>
 <script src="./admin.js"></script>
 <script src="./admin-push.js"></script>
 </body>

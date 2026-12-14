@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minha conta | Studio JM</title>
 <link rel="stylesheet" href="./app.css">
+<style>
+.quick-logout{display:none}
+@media(max-width:1180px){
+  .topbar .quick-logout{display:inline-flex;min-height:44px;align-items:center;margin:0 0 6px 4px;border:1px solid #d9d2c5}
+  .app-shell .sidebar{overflow-y:auto;height:100vh;height:100dvh}
+  .app-shell .sidebar .sidebar-footer{display:block;position:static;padding-bottom:env(safe-area-inset-bottom)}
+  .sidebar-footer [data-logout]{min-height:44px;width:100%;color:#fff}
+}
+</style>
 </head>
 <body>
 <div id="loading" class="loading"><div><div class="spinner"></div>Carregando...</div></div>
@@ -32,6 +41,7 @@
     <div class="topbar">
       <div>
         <button class="btn btn-dark mobile-menu">☰</button>
+        <button type="button" class="btn btn-light quick-logout" data-logout>Sair</button>
         <h1>Minha conta</h1>
         <p>Sua conta Studio JM.</p>
       </div>
@@ -251,7 +261,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
-<script src="./common.js"></script>
+<script src="./common.js?v=20261214"></script>
 <script src="./cliente.js"></script>
 </body>
 </html>

@@ -44,12 +44,12 @@ document.getElementById("forgotForm").addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const emailInput = document.getElementById("email");
-  const button = e.submitter;
+  const button = e.currentTarget.querySelector('button[type="submit"]');
   button.disabled = true;
   button.textContent = "Enviando...";
 
   try {
-    const redirectTo = new URL("./redefinir-senha.html", window.location.href).href;
+    const redirectTo = "https://studiojmoficial.com.br/app/redefinir-senha.html";
 
     const { error } = await sb.auth.resetPasswordForEmail(
       emailInput.value.trim(),
@@ -66,7 +66,7 @@ document.getElementById("forgotForm").addEventListener("submit", async (e) => {
 
     showMessage(
       "message",
-      "E-mail enviado! Verifique sua caixa de entrada e clique no link para criar uma nova senha.",
+      "Se o e-mail estiver cadastrado, use o link mais recente para criar uma nova senha. Confira também a pasta de spam.",
       "success"
     );
   } catch (err) {

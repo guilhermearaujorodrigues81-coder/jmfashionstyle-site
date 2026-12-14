@@ -22,12 +22,12 @@
       <div><strong>STUDIO JM</strong><span>Segurança da conta</span></div>
     </div>
     <h2>Definir nova senha</h2>
-    <p id="intro">Validando seu link de recuperação...</p>
+    <p id="intro" role="status">Validando seu link de recuperação...</p>
 
     <form id="resetForm" class="form-grid hidden">
       <label>Nova senha<input id="password" type="password" minlength="6" autocomplete="new-password" required></label>
       <label>Confirmar nova senha<input id="confirmPassword" type="password" minlength="6" autocomplete="new-password" required></label>
-      <div id="message" class="form-message"></div>
+      <div id="message" role="alert" class="form-message"></div>
       <button class="btn btn-gold" type="submit">Salvar nova senha</button>
     </form>
 
@@ -45,77 +45,80 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
-<script src="./common.js"></script>
+<script src="./common.js?v=20261214"></script>
 <script>
-let recoveryReady = false;
+const form = document.getElementById("resetForm");
+const intro = document.getElementById("intro");
+const submit = form.querySelector('button[type="submit"]');
+let recoveryUser = null;
 
-function enableRecoveryForm() {
-  if (recoveryReady) return;
-  recoveryReady = true;
-  document.getElementById("intro").textContent = "Link confirmado. Crie sua nova senha.";
-  document.getElementById("resetForm").classList.remove("hidden");
-  document.getElementById("invalidLink").classList.remove("show");
-}
-
-function showInvalidRecoveryLink() {
-  if (recoveryReady) return;
-  document.getElementById("intro").textContent = "Não foi possível validar o link.";
-  document.getElementById("resetForm").classList.add("hidden");
+function invalidLink() {
+  recoveryUser = null;
+  intro.textContent = "Não foi possível confirmar o link.";
+  form.classList.add("hidden");
   document.getElementById("invalidLink").classList.add("show");
 }
 
-sb.auth.onAuthStateChange((event, session) => {
-  if (event === "PASSWORD_RECOVERY" || session) enableRecoveryForm();
-});
+async function verifyRecovery() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  history.replaceState(null, "", location.pathname);
+  if (!sb || [query,hash].some(p => p.has("error") || p.has("error_code"))) return invalidLink();
+  let result;
+  if (hash.get("type") === "recovery" && hash.get("access_token") && hash.get("refresh_token")) {
+    result = await sb.auth.setSession({
+      access_token: hash.get("access_token"),
+      refresh_token: hash.get("refresh_token")
+    });
+  } else if (query.get("type") === "recovery" && query.get("token_hash")) {
+    result = await sb.auth.verifyOtp({type:"recovery", token_hash:query.get("token_hash")});
+  } else if (query.get("code") && (!query.has("type") || query.get("type")==="recovery")) {
+    result = await sb.auth.exchangeCodeForSession(query.get("code"));
+  } else return invalidLink();
+  if (result.error || !result.data?.session?.user?.id) return invalidLink();
+  recoveryUser = result.data.session.user.id;
+  intro.textContent = "Crie uma nova senha para " + result.data.session.user.email + ".";
+  form.classList.remove("hidden");
+}
 
-(async () => {
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) {
-    enableRecoveryForm();
-  } else {
-    setTimeout(() => {
-      if (!recoveryReady) showInvalidRecoveryLink();
-    }, 1800);
-  }
-})();
-
-document.getElementById("resetForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-
-  const passwordInput = document.getElementById("password");
-  const confirmPasswordInput = document.getElementById("confirmPassword");
-  const button = e.submitter;
-
-  if (passwordInput.value !== confirmPasswordInput.value) {
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!recoveryUser || submit.disabled) return;
+  const password = document.getElementById("password").value;
+  if (password !== document.getElementById("confirmPassword").value) {
     return showMessage("message", "As senhas não são iguais.");
   }
-
-  button.disabled = true;
-  button.textContent = "Salvando...";
-
+  submit.disabled = true;
+  submit.textContent = "Salvando...";
   try {
-    const { error } = await sb.auth.updateUser({ password: passwordInput.value });
-
-    if (error) return showMessage("message", error.message);
-
-    showMessage(
-      "message",
-      "Senha atualizada com sucesso! Você será direcionado para o login.",
-      "success"
-    );
-
-    setTimeout(async () => {
-      await sb.auth.signOut();
-      location.href = "./login.html";
-    }, 1800);
-  } catch (err) {
-    console.error(err);
-    showMessage("message", "Não foi possível atualizar a senha. Solicite um novo link e tente novamente.");
+    const {data, error} = await sb.auth.getUser();
+    if (error || data.user?.id !== recoveryUser) return invalidLink();
+    const update = await sb.auth.updateUser({password});
+    if (update.error) {
+      if (update.error.status === 401) return invalidLink();
+      return showMessage("message", update.error.code === "same_password"
+        ? "Escolha uma senha diferente da anterior." : update.error.message);
+    }
+    recoveryUser = null;
+    form.reset();
+    form.classList.add("hidden");
+    intro.textContent = "Senha atualizada. Entre com a nova senha.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn btn-gold";
+    retry.dataset.logout = "";
+    retry.textContent = "Sair e voltar ao login";
+    intro.after(retry);
+    await leaveStudio();
+  } catch {
+    if (recoveryUser) showMessage("message","Confira sua conexão e tente salvar novamente.");
   } finally {
-    button.disabled = false;
-    button.textContent = "Salvar nova senha";
+    submit.disabled = false;
+    submit.textContent = "Salvar nova senha";
   }
 });
+
+verifyRecovery().catch(invalidLink);
 </script>
 </body>
 </html>
