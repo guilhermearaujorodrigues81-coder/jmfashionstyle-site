@@ -14,7 +14,7 @@ BEGIN
      AND EXISTS (SELECT 1 FROM public.professionals
                  WHERE id = NEW.professional_id AND name = 'Cristiano')
   THEN
-    IF local_start::time < TIME '08:00' OR local_end::time > TIME '20:00'
+    IF local_start::time < TIME '08:00' OR local_end::time > TIME '21:00'
        OR local_end::date <> local_start::date THEN
       RAISE EXCEPTION 'Horário fora do expediente';
     END IF;

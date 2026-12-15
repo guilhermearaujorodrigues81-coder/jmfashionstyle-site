@@ -150,8 +150,8 @@ const wizardBack = document.getElementById("wizardBack");
 const wizardSubmit = document.getElementById("wizardSubmit");
 if(new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date()).startsWith("2026-12-")){
   const hours=document.getElementById("studioHours"), days=document.getElementById("studioDays");
-  if(hours)hours.textContent="08h–20h";
-  if(days)days.textContent="Todos os dias de dezembro, das 08h às 20h.";
+  if(hours)hours.textContent="08h–21h";
+  if(days)days.textContent="Todos os dias de dezembro, das 08h às 21h.";
 }
 const wizardForm = document.getElementById("wizardForm");
 const wizardServiceChoice = document.getElementById("wizardServiceChoice");
@@ -368,7 +368,7 @@ function renderCalendar() {
       wizardData.time = "";
       document.querySelectorAll("#timeButtons button").forEach(item=>{
         item.classList.remove("selected");
-        if(["08:00","19:00"].includes(item.dataset.time)){
+        if(["08:00","19:00","20:00"].includes(item.dataset.time)){
           item.hidden=item.disabled=!key.startsWith("2026-12-");
           item.style.display=item.hidden?"none":"";
         }

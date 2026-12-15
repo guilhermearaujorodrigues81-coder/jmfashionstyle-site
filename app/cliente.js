@@ -138,7 +138,7 @@ async function loadSlots(){
   const blocked=(blocks||[]);
 
   if(date!==bookingDate.value)return;
-  for(let hour=decemberCristiano?8:9;hour<(decemberCristiano?20:19);hour++){
+  for(let hour=decemberCristiano?8:9;hour<(decemberCristiano?21:19);hour++){
     const label=String(hour).padStart(2,"0")+":00";
     const start=new Date(`${date}T${label}:00-03:00`);
     const end=new Date(start.getTime()+60*60000);

@@ -29,7 +29,7 @@ function render(data=rows){renderClients62(data)}
 let adminCristiano=null;
 function cristianoHours(date){
   const extended=date.startsWith("2026-12-");
-  return extended ? {open:8,close:20,first:"08:00",last:"19:00",end:"20:00"}
+  return extended ? {open:8,close:21,first:"08:00",last:"20:00",end:"21:00"}
                   : {open:9,close:19,first:"09:00",last:"18:00",end:"19:00"};
 }
 
