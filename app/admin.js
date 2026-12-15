@@ -27,6 +27,11 @@ function render(data=rows){renderClients62(data)}
 
 /* ===== BLOQUEIO DE HORÁRIO — AGENDA ADMIN ===== */
 let adminCristiano=null;
+function cristianoHours(date){
+  const extended=date.startsWith("2026-12-");
+  return extended ? {open:8,close:20,first:"08:00",last:"19:00",end:"20:00"}
+                  : {open:9,close:19,first:"09:00",last:"18:00",end:"19:00"};
+}
 
 async function ensureAdminProfessional544(){
   if(adminCristiano)return adminCristiano;
@@ -111,8 +116,9 @@ async function createBlock544(e){
     let end;
 
     if(fullDay){
-      start=new Date(`${date}T09:00:00-03:00`);
-      end=new Date(`${date}T19:00:00-03:00`);
+      const hours=cristianoHours(date);
+      start=new Date(`${date}T${hours.first}:00-03:00`);
+      end=new Date(`${date}T${hours.end}:00-03:00`);
     }else{
       if(!startValue||!endValue)return alert("Informe o horário inicial e final.");
       start=new Date(`${date}T${startValue}:00-03:00`);
@@ -166,6 +172,7 @@ async function openNewAppointment60(presetTime=""){
     const clients=rows.filter(profile=>profile.role==="client")
       .sort((a,b)=>(a.full_name||"").localeCompare(b.full_name||"","pt-BR"));
     const selectedDate=activeDate62();
+    const limits=cristianoHours(selectedDate);
     const title=document.getElementById("agendaModalTitle");
     const body=document.getElementById("agendaModalBody");
     const modal=document.getElementById("agendaModal");
@@ -183,7 +190,7 @@ async function openNewAppointment60(presetTime=""){
         </label>
         <div class="form-row">
           <label>Data<input id="appointmentDate60" type="date" value="${selectedDate}" required></label>
-          <label>Horário<input id="appointmentTime60" type="time" min="09:00" max="18:00" step="3600" value="${presetTime||"09:00"}" required></label>
+          <label>Horário<input id="appointmentTime60" type="time" min="${limits.first}" max="${limits.last}" step="3600" value="${presetTime||limits.first}" required></label>
         </div>
         <label>Serviço
           <select id="appointmentService60" required>
@@ -201,6 +208,13 @@ async function openNewAppointment60(presetTime=""){
         <button class="btn btn-gold appointment-submit-60" type="submit">Confirmar agendamento</button>
       </form>`;
 
+    document.getElementById("appointmentDate60").addEventListener("change",event=>{
+      const time=document.getElementById("appointmentTime60");
+      const range=cristianoHours(event.target.value);
+      time.min=range.first;
+      time.max=range.last;
+      if(time.value<time.min || time.value>time.max)time.value=range.first;
+    });
     const search=document.getElementById("appointmentClientSearch60");
     const select=document.getElementById("appointmentClient60");
     search?.addEventListener("input",()=>{
@@ -551,6 +565,9 @@ async function loadToday546(){
   const request=++todayRequest62;
   const grid=document.getElementById("todayTimeline546");
   document.getElementById("todayDate546").textContent=prettyToday546();
+  const todayHours=cristianoHours(localKey546());
+  const hoursLabel=document.getElementById("todayHours");
+  if(hoursLabel)hoursLabel.textContent=todayHours.first+" às "+todayHours.end;
   grid.setAttribute("aria-busy","true");
   try{
     const professional=await ensureAdminProfessional544();
@@ -670,9 +687,9 @@ function renderTimeline62(box,key,appointments,blocks,query="",status=""){
   const q=normalize62(query),filtered=!!q||!!status;
   const weekday=new Date(`${key}T12:00:00-03:00`).getUTCDay();
   // A agenda deste painel é do Cristiano; a regra semanal volta em janeiro.
-  const decemberCristiano = adminCristiano?.name === "Cristiano" && key.startsWith("2026-12-");
-  const hours=decemberCristiano
-    ? {is_open:!["2026-12-07","2026-12-08","2026-12-14","2026-12-15"].includes(key),opens_at:"09:00",closes_at:"19:00"}
+  const range=cristianoHours(key);
+  const hours=key.startsWith("2026-12-")
+    ? {is_open:true,opens_at:range.first,closes_at:range.end}
     : businessHours62?.find(h=>h.weekday===weekday);
   const events=appointments.map(data=>({kind:"appointment",data}));
   // Keep every hour visible, including hours covered by a full-day block.
@@ -688,7 +705,7 @@ function renderTimeline62(box,key,appointments,blocks,query="",status=""){
   }
   // Fill the uncovered portions of each hour; partial blocks never hide a free interval.
   if(!filtered){
-    for(let hour=9;hour<19;hour++){
+    for(let hour=range.open;hour<range.close;hour++){
       const start=+new Date(`${key}T${String(hour).padStart(2,"0")}:00:00-03:00`),end=start+3600000;
       const occupied=[...appointments.filter(a=>a.status!=="cancelled"),...blocks]
         .map(a=>[Math.max(start,+new Date(a.starts_at)),Math.min(end,+new Date(a.ends_at))])
@@ -716,7 +733,7 @@ function renderTimeline62(box,key,appointments,blocks,query="",status=""){
     const stage={arrived:"Cliente presente",in_service:"Em atendimento"}[a.operational_stage];
     return `<details class="schedule-row status-${text62(a.status)}" data-event-key="${text62(eventKey)}" ${expanded.has(eventKey)?"open":""}><summary data-focus-key="${text62(eventKey)}">${time}<span class="slot-main"><button class="client-name" data-client-id="${text62(a.user_id)}">${text62(a.profiles?.full_name||"Cliente")}</button><span>${text62(a.services?.name||"Serviço")}${stage?` · ${stage}`:""}</span></span><span class="badge badge-${text62(a.status)}">${text62(agendaStatus543(a.status))}</span><span class="row-chevron" aria-hidden="true">⌄</span></summary><div class="slot-actions"><div class="slot-context">${a.billing_mode==="plan"?`Plano · ${Number(a.credits_reserved)||0} crédito(s) reservados`:"Atendimento avulso"}${a.notes?`<p>${text62(a.notes)}</p>`:""}</div>${agendaActions543(a)}<button class="btn btn-light" data-client-id="${text62(a.user_id)}">Ver cliente</button></div></details>`;
   }).join(""):'<div class="card empty">Nenhum resultado. Ajuste a busca ou o status.</div>';
-  if(!filtered)box.insertAdjacentHTML("beforeend",'<div class="schedule-end"><strong>19:00</strong><span>Fim do expediente</span></div>');
+  if(!filtered)box.insertAdjacentHTML("beforeend",'<div class="schedule-end"><strong>'+range.end+'</strong><span>Fim do expediente</span></div>');
   if(focusKey)[...box.querySelectorAll("[data-focus-key]")].find(e=>e.dataset.focusKey===focusKey)?.focus({preventScroll:true});
 }
 function renderNext62(){

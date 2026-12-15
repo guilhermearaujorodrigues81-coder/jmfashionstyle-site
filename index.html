@@ -76,7 +76,7 @@
   <section class="metrics">
     <div class="container metrics-grid">
       <div><strong>+7</strong><span>Categorias</span></div>
-      <div><strong>09h–19h</strong><span>Atendimento</span></div>
+      <div><strong id="studioHours">09h–19h</strong><span>Atendimento</span></div>
       <div><strong>100%</strong><span>Cuidado personalizado</span></div>
       <div><strong>Família</strong><span>Masculino e feminino</span></div>
     </div>
@@ -518,7 +518,7 @@
     <div class="container footer-grid">
       <div><h3>Studio JM</h3><p>Beleza, estilo e confiança em um só lugar.</p></div>
       <div><h3>Contato</h3><p>(11) 95477-3332</p></div>
-      <div><h3>Funcionamento</h3><p>Segunda a sábado, das 09h às 19h.</p></div>
+      <div><h3>Funcionamento</h3><p id="studioDays">Terça a sábado, das 09h às 19h.</p></div>
       <div class="footer-qr">
         <img src="./img/qrcode-studiojmoficial.png" alt="QR Code para acessar o site Studio JM">
         <div><h3>Acesse pelo celular</h3><p>Escaneie o QR Code para abrir o Studio JM.</p></div>
@@ -580,6 +580,7 @@
             <div class="time-selection">
               <span class="field-label">Horário desejado</span>
               <div class="time-buttons" id="timeButtons">
+                <button type="button" data-time="08:00" hidden disabled>08:00</button>
                 <button type="button" data-time="09:00">09:00</button>
                 <button type="button" data-time="10:00">10:00</button>
                 <button type="button" data-time="11:00">11:00</button>
@@ -590,6 +591,7 @@
                 <button type="button" data-time="16:00">16:00</button>
                 <button type="button" data-time="17:00">17:00</button>
                 <button type="button" data-time="18:00">18:00</button>
+                <button type="button" data-time="19:00" hidden disabled>19:00</button>
               </div>
               <small class="availability-note">Escolha um dos horários disponíveis na agenda.</small>
             </div>
@@ -626,7 +628,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./app/config.js"></script>
   <script src="./js/public-auth.js"></script>
-  <script src="./js/script.js"></script>
+  <script src="./js/script.js?v=20261215"></script>
   <script src="./js/galeria-2026.js"></script>
 </body>
 </html>

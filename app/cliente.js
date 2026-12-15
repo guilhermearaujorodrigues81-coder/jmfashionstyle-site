@@ -92,7 +92,7 @@ async function loadAgendaBase(){
     });
   });
 
-  bookingDate.min=new Date().toISOString().slice(0,10);
+  bookingDate.min=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
   bookingDate.addEventListener("change",loadSlots);
   bookButton.addEventListener("click",createAppointment);
 
@@ -110,8 +110,7 @@ async function loadSlots(){
   const day=new Date(date+"T12:00:00").getDay();
   // Exceção exclusiva do Cristiano em dezembro de 2026.
   const decemberCristiano = cristiano?.name === "Cristiano" && date.startsWith("2026-12-");
-  const closedDecember = ["2026-12-07","2026-12-08","2026-12-14","2026-12-15"].includes(date);
-  if(decemberCristiano ? closedDecember : [0,1].includes(day)){
+  if(!decemberCristiano && [0,1].includes(day)){
     slotGrid.innerHTML='<div class="empty" style="grid-column:1/-1">Studio fechado neste dia.</div>';
     return;
   }
@@ -138,7 +137,8 @@ async function loadSlots(){
 
   const blocked=(blocks||[]);
 
-  for(let hour=9;hour<19;hour++){
+  if(date!==bookingDate.value)return;
+  for(let hour=decemberCristiano?8:9;hour<(decemberCristiano?20:19);hour++){
     const label=String(hour).padStart(2,"0")+":00";
     const start=new Date(`${date}T${label}:00-03:00`);
     const end=new Date(start.getTime()+60*60000);
@@ -152,7 +152,7 @@ async function loadSlots(){
     btn.type="button";
     btn.className="slot";
     btn.textContent=label;
-    btn.disabled=busy.has(String(hour).padStart(2,"0")) || isBlocked;
+    btn.disabled=start.getTime()<=Date.now() || busy.has(String(hour).padStart(2,"0")) || isBlocked;
 
     btn.addEventListener("click",()=>{
       slotGrid.querySelectorAll(".slot").forEach(x=>x.classList.remove("selected"));

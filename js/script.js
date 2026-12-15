@@ -148,6 +148,11 @@ const wizardStepMarks = [...document.querySelectorAll("#wizardSteps span")];
 const wizardNext = document.getElementById("wizardNext");
 const wizardBack = document.getElementById("wizardBack");
 const wizardSubmit = document.getElementById("wizardSubmit");
+if(new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date()).startsWith("2026-12-")){
+  const hours=document.getElementById("studioHours"), days=document.getElementById("studioDays");
+  if(hours)hours.textContent="08h–20h";
+  if(days)days.textContent="Todos os dias de dezembro, das 08h às 20h.";
+}
 const wizardForm = document.getElementById("wizardForm");
 const wizardServiceChoice = document.getElementById("wizardServiceChoice");
 const calendarTitle = document.getElementById("calendarTitle");
@@ -354,12 +359,20 @@ function renderCalendar() {
     if (key === wizardData.date) button.classList.add("selected");
 
     const isPast = date < today;
-    const isSunday = date.getDay() === 0;
+    const isSunday = date.getDay() === 0 && !key.startsWith("2026-12-");
     button.disabled = isPast || isSunday;
     button.title = isSunday ? "Studio fechado aos domingos" : "";
 
     button.addEventListener("click", () => {
       wizardData.date = key;
+      wizardData.time = "";
+      document.querySelectorAll("#timeButtons button").forEach(item=>{
+        item.classList.remove("selected");
+        if(["08:00","19:00"].includes(item.dataset.time)){
+          item.hidden=item.disabled=!key.startsWith("2026-12-");
+          item.style.display=item.hidden?"none":"";
+        }
+      });
       document.querySelectorAll(".calendar-day").forEach(item => {
         item.classList.remove("selected");
       });
