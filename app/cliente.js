@@ -54,6 +54,8 @@ profileForm.addEventListener("submit",async e=>{
   }
 
   authData.profile=data;
+  document.getElementById("waPreference").hidden=true;
+  setupWhatsApp();
   profileName.textContent=data.full_name||"—";
   profilePhone.textContent=data.phone||"—";
   profileBirthDate.textContent=formatBirthDate547(data.birth_date);
@@ -96,10 +98,41 @@ async function loadAgendaBase(){
   bookingDate.addEventListener("change",loadSlots);
   bookButton.addEventListener("click",createAppointment);
 
+  setupWhatsApp();
   await loadAppointments();
 }
 
+async function setupWhatsApp(){
+  const box=document.getElementById("waPreference"),input=document.getElementById("waConsent");
+  const status=document.getElementById("waStatus");
+  const phone=authData.profile.phone||"";
+  const digits=phone.replace(/\D/g,"");
+  if(!/^(55)?[1-9][0-9]9[0-9]{8}$/.test(digits))return;
+  const user_id=authData.session.user.id;
+  const active=await sb.rpc("studio_wa_active");
+  if(active.error || active.data!==true)return;
+  const {data,error}=await sb.from("studio_wa_consent").select("phone").eq("user_id",user_id).maybeSingle();
+  if(error)return;
+  input.checked=data?.phone===phone;
+  document.getElementById("waNumber").textContent=phone;
+  box.hidden=false;
+  input.onchange=async()=>{
+    input.disabled=true;
+    try{
+      const table=sb.from("studio_wa_consent");
+      const {error}=await (input.checked?table.upsert({user_id,phone}):table.delete().eq("user_id",user_id));
+      if(error)throw error;
+      status.textContent=input.checked?"Preferência salva. Desmarque para cancelar os avisos.":"Avisos desativados.";
+    }catch{input.checked=!input.checked;status.textContent="Não foi possível salvar. Tente novamente."}
+    finally{input.disabled=false}
+  };
+}
+
+let slotRequest=0;
 async function loadSlots(){
+  const request=++slotRequest;
+  const status=document.getElementById("dayStatus");
+  status.textContent="";
   selectedTime=null;
   slotGrid.innerHTML="";
   bookButton.disabled=true;
@@ -107,6 +140,27 @@ async function loadSlots(){
   const date=bookingDate.value;
   if(!date)return;
 
+  status.textContent="Consultando horários…";
+  const {data:slots,error}=await sb.rpc("studio_slots",{p_prof:cristiano.id,p_day:date});
+  if(request!==slotRequest||date!==bookingDate.value)return;
+  if(!error){
+    status.textContent=!slots.length?"Sem expediente nesta data.":!slots.some(s=>s.available)?"Sem horários livres nesta data.":"Selecione um horário livre.";
+    for(const slot of slots){
+      const btn=document.createElement("button");
+      btn.type="button";btn.className="slot";btn.disabled=!slot.available;
+      btn.textContent=String(slot.slot).padStart(2,"0")+":00";
+      btn.onclick=()=>{
+        slotGrid.querySelectorAll(".slot").forEach(x=>x.classList.remove("selected"));
+        btn.classList.add("selected");selectedTime=btn.textContent;validateBooking();
+      };
+      slotGrid.appendChild(btn);
+    }
+    return;
+  }
+  if(!["PGRST202","42883"].includes(error.code)){
+    status.textContent="Não foi possível carregar os horários. Selecione a data novamente.";return;
+  }
+  status.textContent="";
   const day=new Date(date+"T12:00:00").getDay();
   // Exceção exclusiva do Cristiano em dezembro de 2026.
   const decemberCristiano = cristiano?.name === "Cristiano" && date.startsWith("2026-12-");
@@ -137,7 +191,7 @@ async function loadSlots(){
 
   const blocked=(blocks||[]);
 
-  if(date!==bookingDate.value)return;
+  if(request!==slotRequest||date!==bookingDate.value)return;
   for(let hour=decemberCristiano?8:9;hour<(decemberCristiano?21:19);hour++){
     const label=String(hour).padStart(2,"0")+":00";
     const start=new Date(`${date}T${label}:00-03:00`);

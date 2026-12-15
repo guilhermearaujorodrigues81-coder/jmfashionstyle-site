@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.appointment-push]
 verify_jwt = false # GET publica a VAPID publica; POST exige x-webhook-secret
+
+[functions.studio-wa]
+verify_jwt = false # valida x-studio-secret no servidor

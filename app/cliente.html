@@ -195,10 +195,11 @@
           <input id="bookingDate" type="date">
         </label>
         <div class="calendar-note">
-          Em dezembro de 2026, atendimento todos os dias, das 08h às 21h. Último horário às 20h. Nos demais meses, de terça a sábado, das 09h às 19h.
+          Escolha a data para consultar o expediente e os horários disponíveis.
         </div>
 
         <h2 style="margin-top:20px">3. Escolha o horário</h2>
+        <div id="dayStatus" role="status" style="margin:10px 0"></div>
         <div id="slotGrid" class="slot-grid"></div>
 
         <div id="creditQuoteBox" class="credit-quote hidden">
@@ -215,6 +216,13 @@
           <textarea id="bookingNotes" rows="3" placeholder="Opcional"></textarea>
         </label>
 
+        <div id="waPreference" hidden style="margin:16px 0">
+          <label style="display:flex;flex-direction:row;align-items:center;gap:10px">
+            <input type="checkbox" id="waConsent" style="width:20px;height:20px;flex:none">
+            <span>Quero receber confirmações e lembretes do Studio JM por WhatsApp no número <span id="waNumber"></span>.</span>
+          </label>
+          <small id="waStatus" role="status">Desmarque a qualquer momento para parar de receber.</small>
+        </div>
         <button id="bookButton" class="btn btn-gold" style="margin-top:14px" disabled>
           Solicitar agendamento
         </button>
@@ -262,6 +270,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
 <script src="./common.js?v=20261214"></script>
-<script src="./cliente.js?v=20261215b"></script>
+<script src="./cliente.js?v=7a"></script>
 </body>
 </html>

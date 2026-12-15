@@ -13,6 +13,9 @@ async function init(){
     rows=data||[];
     const hours=await sb.from("business_hours").select("weekday,is_open,opens_at,closes_at");
     businessHours62=hours.error?null:hours.data;
+    try{await loadCustomHours();setupHours()}catch(error){
+      if(!["42P01","PGRST205"].includes(error.code))feedback62("Expediente personalizado não carregado. Atualize a página.",true);
+    }
     bootAdminTabs546();
     bootAdminUI62();
     bootPremiumAdminUI();
@@ -27,10 +30,99 @@ function render(data=rows){renderClients62(data)}
 
 /* ===== BLOQUEIO DE HORÁRIO — AGENDA ADMIN ===== */
 let adminCristiano=null;
+let customHours=null;
+const hourText=n=>String(n).padStart(2,"0")+":00";
 function cristianoHours(date){
-  const extended=date.startsWith("2026-12-");
-  return extended ? {open:8,close:21,first:"08:00",last:"20:00",end:"21:00"}
-                  : {open:9,close:19,first:"09:00",last:"18:00",end:"19:00"};
+  const weekday=date.length===1?Number(date):new Date(date+"T12:00:00Z").getUTCDay();
+  const rule=customHours?.get(date) || customHours?.get(String(weekday));
+  const base=businessHours62?.find(h=>h.weekday===weekday);
+  const legacy=!customHours && date.startsWith("2026-12-");
+  const open=rule?.opens ?? (legacy?8:base?.opens_at?parseInt(base.opens_at):9);
+  const close=rule?.closes ?? (legacy?21:parseInt(base?.closes_at)||19);
+  const closed=rule?open===close:!legacy && !(base?.is_open ?? (weekday>1));
+  return {open,close,closed,first:hourText(open),last:hourText(Math.max(0,close-1)),end:hourText(close)};
+}
+
+async function loadCustomHours(){
+  const professional=await ensureAdminProfessional544();
+  const rules=new Map();
+  for(let offset=0;;offset+=500){
+    const {data,error}=await sb.from("studio_hours").select("day_key,opens,closes")
+      .eq("professional_id",professional.id).order("day_key").range(offset,offset+499);
+    if(error)throw error;
+    data.forEach(row=>rules.set(row.day_key,row));
+    if(data.length<500)break;
+  }
+  customHours=rules;
+}
+
+function setupHours(){
+  const ui=id=>document.getElementById("hours"+id);
+  const weekly=()=>ui("Mode").value==="week";
+  const key=()=>weekly()?ui("Weekday").value:ui("From").value;
+  const toggle=()=>{
+    const hide=ui("Action").value!=="open";
+    ui("Times").classList.toggle("hidden",hide);
+    ui("Open").disabled=ui("Close").disabled=hide;
+  };
+  const sync=()=>{
+    ui("Dates").classList.toggle("hidden",weekly());
+    ui("From").disabled=ui("Until").disabled=weekly();
+    ui("Weekly").classList.toggle("hidden",!weekly());
+    if(!key())return;
+    const h=cristianoHours(key());
+    ui("Current").textContent=(weekly()?"Regra semanal":"Primeiro dia selecionado")+" · "+
+      (h.closed?"Folga":h.first+" às "+h.end)+(customHours.has(key())?" · Personalizado":"");
+    ui("Action").value=h.closed?"closed":"open";
+    ui("Open").value=h.closed?"09:00":h.first;
+    ui("Close").value=h.closed?"19:00":h.end;
+    ui("Status").textContent="";
+    toggle();
+  };
+  ui("Panel").hidden=false;
+  ui("From").value=ui("Until").value=localKey546();
+  ui("From").onchange=()=>{ui("Until").value=ui("From").value;sync()};
+  ui("Mode").onchange=ui("Weekday").onchange=sync;
+  ui("Action").onchange=toggle;
+  ui("Panel").ontoggle=()=>{if(ui("Panel").open){ui("From").value=ui("Until").value=activeDate62();sync()}};
+  sync();
+  ui("Form").onsubmit=async event=>{
+    event.preventDefault();
+    const button=ui("Form").querySelector("button");
+    if(button.disabled)return;
+    const report=msg=>ui("Status").textContent=msg;
+    const action=ui("Action").value;
+    const opens=action==="open"?parseInt(ui("Open").value):0;
+    const closes=action==="open"?parseInt(ui("Close").value):0;
+    if(action==="open" && closes<=opens)return report("O fechamento precisa ser depois da abertura.");
+    const keys=[];
+    if(weekly())keys.push(key());
+    else{
+      const from=Date.parse(key()),end=Date.parse(ui("Until").value);
+      if(!(end>=from) || end-from>=366*86400000)return report("Selecione um período de 1 a 366 dias.");
+      for(let d=from;d<=end;d+=86400000)keys.push(new Date(d).toISOString().slice(0,10));
+    }
+    const target=weekly()?ui("Weekday").selectedOptions[0].text+" (todas as semanas)":keys.map(k=>k.split("-").reverse().join("/")).filter((_,i)=>i===0||i===keys.length-1).join(" até ");
+    const description=action==="reset"?"Voltar ao padrão":action==="closed"?"Folga":hourText(opens)+" às "+hourText(closes);
+    if(!confirm(target+" — "+description+". Salvar? As reservas existentes serão mantidas."))return;
+    button.disabled=true;
+    try{
+      const id=adminCristiano.id;
+      const table=sb.from("studio_hours");
+      let request;
+      if(action==="reset"){
+        request=table.delete().eq("professional_id",id);
+        request=weekly()?request.eq("day_key",key()):request.like("day_key","____-__-__").gte("day_key",keys[0]).lte("day_key",keys.at(-1));
+      }else request=table.upsert(keys.map(day_key=>({professional_id:id,day_key,opens,closes})),{onConflict:"professional_id,day_key"});
+      const {error}=await request;
+      if(error)throw error;
+      await loadCustomHours();
+      sync();
+      report("Expediente atualizado. "+target+" — "+description+".");
+      await refreshAdmin62();
+    }catch{report("Não foi possível confirmar a alteração. Atualize a página e confira o expediente.")}
+    finally{button.disabled=false}
+  };
 }
 
 async function ensureAdminProfessional544(){
@@ -117,6 +209,7 @@ async function createBlock544(e){
 
     if(fullDay){
       const hours=cristianoHours(date);
+      if(hours.closed)throw new Error('Este dia já está fechado.');
       start=new Date(`${date}T${hours.first}:00-03:00`);
       end=new Date(`${date}T${hours.end}:00-03:00`);
     }else{
@@ -173,6 +266,7 @@ async function openNewAppointment60(presetTime=""){
       .sort((a,b)=>(a.full_name||"").localeCompare(b.full_name||"","pt-BR"));
     const selectedDate=activeDate62();
     const limits=cristianoHours(selectedDate);
+    if(limits.closed)return feedback62('Sem expediente. Selecione um dia aberto na Agenda.',true);
     const title=document.getElementById("agendaModalTitle");
     const body=document.getElementById("agendaModalBody");
     const modal=document.getElementById("agendaModal");
@@ -211,6 +305,7 @@ async function openNewAppointment60(presetTime=""){
     document.getElementById("appointmentDate60").addEventListener("change",event=>{
       const time=document.getElementById("appointmentTime60");
       const range=cristianoHours(event.target.value);
+      time.setCustomValidity(range.closed?"Sem expediente nesta data.":"");
       time.min=range.first;
       time.max=range.last;
       if(time.value<time.min || time.value>time.max)time.value=range.first;
@@ -243,6 +338,7 @@ async function createAdminAppointment60(event,professional){
   const note=document.getElementById("appointmentNotes60")?.value.trim()||"";
   const origin=document.querySelector('input[name="appointmentOrigin60"]:checked')?.value||"Presencial";
   if(!userId||!serviceId||!date||!time)return;
+  if(cristianoHours(date).closed)return showMessage("appointmentMessage60","Sem expediente nesta data.");
 
   button.disabled=true;
   button.textContent="Agendando...";
@@ -567,7 +663,7 @@ async function loadToday546(){
   document.getElementById("todayDate546").textContent=prettyToday546();
   const todayHours=cristianoHours(localKey546());
   const hoursLabel=document.getElementById("todayHours");
-  if(hoursLabel)hoursLabel.textContent=todayHours.first+" às "+todayHours.end;
+  if(hoursLabel)hoursLabel.textContent=todayHours.closed?"Folga":todayHours.first+" às "+todayHours.end;
   grid.setAttribute("aria-busy","true");
   try{
     const professional=await ensureAdminProfessional544();
@@ -686,11 +782,9 @@ function renderSubscriptions62(){
 function renderTimeline62(box,key,appointments,blocks,query="",status=""){
   const q=normalize62(query),filtered=!!q||!!status;
   const weekday=new Date(`${key}T12:00:00-03:00`).getUTCDay();
-  // A agenda deste painel é do Cristiano; a regra semanal volta em janeiro.
+
   const range=cristianoHours(key);
-  const hours=key.startsWith("2026-12-")
-    ? {is_open:true,opens_at:range.first,closes_at:range.end}
-    : businessHours62?.find(h=>h.weekday===weekday);
+  const hours={is_open:!range.closed,opens_at:range.first,closes_at:range.end};
   const events=appointments.map(data=>({kind:"appointment",data}));
   // Keep every hour visible, including hours covered by a full-day block.
   for(const block of blocks){
@@ -704,7 +798,7 @@ function renderTimeline62(box,key,appointments,blocks,query="",status=""){
     }
   }
   // Fill the uncovered portions of each hour; partial blocks never hide a free interval.
-  if(!filtered){
+  if(!filtered && !range.closed){
     for(let hour=range.open;hour<range.close;hour++){
       const start=+new Date(`${key}T${String(hour).padStart(2,"0")}:00:00-03:00`),end=start+3600000;
       const occupied=[...appointments.filter(a=>a.status!=="cancelled"),...blocks]
@@ -725,15 +819,19 @@ function renderTimeline62(box,key,appointments,blocks,query="",status=""){
     const time=`<span class="slot-time">${time62(a.starts_at)}<small>até ${time62(a.ends_at)}</small></span>`;
     if(kind==="free"){
       const startTime=time62(a.starts_at),endTime=time62(a.ends_at);
-      const available=hours?.is_open&&startTime>=String(hours.opens_at).slice(0,5)&&endTime<=String(hours.closes_at).slice(0,5);
-      return `<div class="schedule-row free">${time}<div class="slot-main"><strong>${available?"Livre":"Indisponível"}</strong><span>${available?"Disponível":businessHours62?"Fora do expediente":"Expediente não carregado"}</span></div><span class="free-symbol" aria-hidden="true">○</span></div>`;
+      const available=+new Date(a.starts_at)>Date.now()&&hours?.is_open&&startTime>=String(hours.opens_at).slice(0,5)&&endTime<=String(hours.closes_at).slice(0,5);
+      return `<div class="schedule-row free">${time}<div class="slot-main"><strong>${available?"Livre":"Indisponível"}</strong><span>${available?"Disponível":+new Date(a.starts_at)<=Date.now()?"Horário passado":businessHours62?"Fora do expediente":"Expediente não carregado"}</span></div><span class="free-symbol" aria-hidden="true">○</span></div>`;
     }
     const eventKey=`${kind}-${a.id}${kind==="block"?`-${a.starts_at}`:""}`;
     if(kind==="block")return `<details class="schedule-row blocked" data-event-key="${text62(eventKey)}" ${expanded.has(eventKey)?"open":""}><summary data-focus-key="${text62(eventKey)}">${time}<span class="slot-main"><strong>${text62(a.reason||"Horário bloqueado")}</strong><span>Indisponível para agendamento</span></span><span class="badge badge-blocked">Bloqueado</span><span class="row-chevron" aria-hidden="true">⌄</span></summary><div class="slot-actions"><button class="btn btn-light" onclick="releaseScheduleBlock545('${text62(a.id)}')">Liberar horário</button></div></details>`;
     const stage={arrived:"Cliente presente",in_service:"Em atendimento"}[a.operational_stage];
     return `<details class="schedule-row status-${text62(a.status)}" data-event-key="${text62(eventKey)}" ${expanded.has(eventKey)?"open":""}><summary data-focus-key="${text62(eventKey)}">${time}<span class="slot-main"><button class="client-name" data-client-id="${text62(a.user_id)}">${text62(a.profiles?.full_name||"Cliente")}</button><span>${text62(a.services?.name||"Serviço")}${stage?` · ${stage}`:""}</span></span><span class="badge badge-${text62(a.status)}">${text62(agendaStatus543(a.status))}</span><span class="row-chevron" aria-hidden="true">⌄</span></summary><div class="slot-actions"><div class="slot-context">${a.billing_mode==="plan"?`Plano · ${Number(a.credits_reserved)||0} crédito(s) reservados`:"Atendimento avulso"}${a.notes?`<p>${text62(a.notes)}</p>`:""}</div>${agendaActions543(a)}<button class="btn btn-light" data-client-id="${text62(a.user_id)}">Ver cliente</button></div></details>`;
   }).join(""):'<div class="card empty">Nenhum resultado. Ajuste a busca ou o status.</div>';
-  if(!filtered)box.insertAdjacentHTML("beforeend",'<div class="schedule-end"><strong>'+range.end+'</strong><span>Fim do expediente</span></div>');
+  if(!filtered && range.closed){
+    if(!visible.length)box.innerHTML="";
+    box.insertAdjacentHTML("afterbegin",'<div class="card empty">Folga • Sem expediente</div>');
+  }
+  if(!filtered && !range.closed)box.insertAdjacentHTML("beforeend",'<div class="schedule-end"><strong>'+range.end+'</strong><span>Fim do expediente</span></div>');
   if(focusKey)[...box.querySelectorAll("[data-focus-key]")].find(e=>e.dataset.focusKey===focusKey)?.focus({preventScroll:true});
 }
 function renderNext62(){

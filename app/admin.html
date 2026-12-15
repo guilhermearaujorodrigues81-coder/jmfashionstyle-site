@@ -16,7 +16,16 @@
   .sidebar-footer [data-logout]{min-height:44px;width:100%;color:#fff}
 }
 </style>
-</head>
+<style>
+#hoursPanel[hidden]{display:none!important}
+#hoursPanel summary{min-height:32px;line-height:32px}
+#hoursPanel .form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#hoursPanel .hidden{display:none!important}
+#hoursPanel input,#hoursPanel select{min-height:44px;min-width:0;font-size:16px}
+#hoursPanel label{min-width:0}
+#hoursStatus:empty{display:none}
+@media(max-width:480px){#hoursPanel .form-row{grid-template-columns:1fr}}
+</style></head>
 <body class="admin-operacional">
 <div id="loading" class="loading"><div><div class="spinner"></div>Verificando permissões...</div></div>
 
@@ -96,6 +105,20 @@
         <button class="btn btn-gold" id="newBlockAgenda546">＋ Bloquear horário</button>
       </div>
     </div>
+    <details class="card" id="hoursPanel" hidden style="padding:18px;margin-bottom:16px">
+      <summary style="cursor:pointer;font-weight:750">Expediente do Cristiano</summary>
+      <p style="margin:12px 0;font-size:14px">Horário de São Paulo. Datas específicas têm prioridade sobre a semana. Reservas e bloqueios já cadastrados são mantidos.</p>
+      <form id="hoursForm" class="form-grid">
+        <label>Aplicar a<select id="hoursMode"><option value="date">Uma data ou período</option><option value="week">Dia da semana</option></select></label>
+        <div id="hoursDates" class="form-row"><label>De<input type="date" id="hoursFrom" required></label><label>Até<input type="date" id="hoursUntil" required></label></div>
+        <label id="hoursWeekly" class="hidden">Repetir toda semana<select id="hoursWeekday"><option value="0">Domingo</option><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option></select></label>
+        <p id="hoursCurrent" style="font-size:14px"></p>
+        <label>Atendimento<select id="hoursAction"><option value="open">Aberto</option><option value="closed">Folga</option><option value="reset">Remover personalização</option></select></label>
+        <div class="form-row" id="hoursTimes"><label>Abertura<input id="hoursOpen" type="time" step="3600" required></label><label>Fechamento<input id="hoursClose" type="time" step="3600" required></label></div>
+        <div role="status" id="hoursStatus"></div>
+        <button class="btn btn-gold" type="submit">Salvar expediente</button>
+      </form>
+    </details>
     <div class="agenda-toolbar card">
       <div class="agenda-date-nav">
         <button class="btn btn-light agenda-nav-btn" id="agendaPrevDay543" aria-label="Dia anterior">←</button>
@@ -163,7 +186,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
 <script src="./common.js?v=20261214"></script>
-<script src="./admin.js?v=20261215b"></script>
+<script src="./admin.js?v=7a"></script>
 <script src="./admin-push.js"></script>
 </body>
 </html>
